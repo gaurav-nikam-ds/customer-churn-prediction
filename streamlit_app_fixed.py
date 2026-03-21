@@ -2,7 +2,6 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import joblib
-import os
 
 st.set_page_config(page_title="Customer Churn Dashboard", page_icon="📉", layout="wide")
 
@@ -24,9 +23,9 @@ uploaded_file = st.file_uploader("Upload Customer CSV", type=["csv"])
 if uploaded_file is not None:
     df = pd.read_csv(uploaded_file)
     with st.expander("📄 Preview Uploaded Data"):
-        st.dataframe(df.head(10), use_container_width=True)
+        st.dataframe(df.head(10), width="stretch")
 
-    if st.button("🔍 Run Churn Prediction", type="primary", use_container_width=True):
+    if st.button("🔍 Run Churn Prediction", type="primary", width="stretch"):
         required_cols = {"risk_level", "churn_probability", "top_churn_reasons"}
         if required_cols.issubset(df.columns):
             st.success("✅ Pre-computed predictions detected — loading directly.")
@@ -63,9 +62,9 @@ if st.session_state.result is not None:
     st.subheader("📌 Executive Summary")
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Total Customers", f"{len(result):,}")
-    col2.metric("🔴 High Risk", f"{high_cnt:,}")
-    col3.metric("🟡 Medium Risk", f"{med_cnt:,}")
-    col4.metric("🟢 Low Risk",  f"{low_cnt:,}")
+    col2.metric("🔴 High Risk",    f"{high_cnt:,}")
+    col3.metric("🟡 Medium Risk",  f"{med_cnt:,}")
+    col4.metric("🟢 Low Risk",     f"{low_cnt:,}")
 
     st.divider()
     st.subheader("📋 Customer Risk List")
@@ -79,7 +78,10 @@ if st.session_state.result is not None:
     filtered = result if st.session_state.filter_choice == "All" \
                else result[result["risk_level"] == st.session_state.filter_choice]
 
-    st.dataframe(filtered.sort_values("churn_probability", ascending=False), use_container_width=True)
+    st.dataframe(
+        filtered.sort_values("churn_probability", ascending=False),
+        width="stretch"
+    )
 
     st.divider()
     col_a, col_b = st.columns(2)
@@ -88,13 +90,21 @@ if st.session_state.result is not None:
         st.bar_chart(result["risk_level"].value_counts().reindex(["High", "Medium", "Low"]))
     with col_b:
         st.subheader("📈 Churn Probability Distribution")
-        hist = pd.cut(result["churn_probability"],
-                      bins=[0,0.2,0.4,0.6,0.8,1.0],
-                      labels=["0-20%","20-40%","40-60%","60-80%","80-100%"]).value_counts().sort_index()
+        hist = pd.cut(
+            result["churn_probability"],
+            bins=[0, 0.2, 0.4, 0.6, 0.8, 1.0],
+            labels=["0-20%", "20-40%", "40-60%", "60-80%", "80-100%"]
+        ).value_counts().sort_index()
         st.bar_chart(hist)
 
     st.divider()
     csv = filtered.to_csv(index=False).encode("utf-8")
-    st.download_button("⬇️ Download Filtered Results", csv, "churn_predictions.csv", "text/csv", use_container_width=True)
+    st.download_button(
+        "⬇️ Download Filtered Results",
+        csv,
+        "churn_predictions.csv",
+        "text/csv",
+        width="stretch"
+    )
 
 st.caption("Built by Gaurav Nikam · MCA Student · Aspiring Data Analyst · Pune")
