@@ -1,19 +1,22 @@
-# 📉 Customer Churn Prediction — End-to-End ML System
+# 📉 Customer Churn Prediction Dashboard
 
 > **Business Problem:** A telecom company is losing customers silently. This project identifies *which customers are likely to leave* and *why* — before it's too late.
 
 [![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
 [![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)](https://streamlit.io)
-[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=flat-square&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
+[![Live App](https://img.shields.io/badge/Live%20App-Online-brightgreen?style=flat-square)](https://customer-churn-prediction-7dmchid9v9vkkyigyn3ivc.streamlit.app/)
+
+🔗 **[Try the Live App →](https://customer-churn-prediction-7dmchid9v9vkkyigyn3ivc.streamlit.app/)**
 
 ---
 
 ## 🔍 Key Findings
 
+- **1,769 out of 7,043 customers (25.1%) are High Risk** — immediate retention action needed
 - **Month-to-month contract customers churn at nearly 3× the rate** of annual contract customers — retention campaigns should target this group first
-- **High monthly charges (>$65) + less than 12 months tenure** is the strongest predictor of churn — new high-paying customers feel they're not getting value yet
-- **Customers without tech support or online security churn significantly more** — service stickiness, not price, drives long-term retention
+- **High monthly charges + less than 12 months tenure** is the strongest churn predictor — new high-paying customers feel they're not getting value yet
+- **Fiber optic internet customers dominate the High Risk segment** — service quality or pricing issue specific to this plan
 
 ---
 
@@ -21,10 +24,8 @@
 
 A complete, production-style ML system that:
 1. **Predicts** which customers are likely to churn
-2. **Explains** the top reasons driving each customer's risk score
-3. **Presents** everything in an interactive business dashboard
-
-Built with FastAPI backend + Streamlit dashboard — not just a notebook.
+2. **Segments** them into High / Medium / Low risk tiers
+3. **Presents** everything in an interactive business dashboard with filters and download
 
 ---
 
@@ -32,8 +33,8 @@ Built with FastAPI backend + Streamlit dashboard — not just a notebook.
 
 | Attribute | Details |
 |-----------|---------|
-| Source | Telco Customer Churn Dataset (Kaggle) |
-| Size | ~7,000 customers, 20+ features |
+| Source | [Telco Customer Churn — Kaggle](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) |
+| Size | 7,043 customers, 20 features |
 | Target | Binary — Churn (Yes / No) |
 
 ---
@@ -42,40 +43,39 @@ Built with FastAPI backend + Streamlit dashboard — not just a notebook.
 
 | Step | Decision | Why |
 |------|----------|-----|
-| Model | Logistic Regression | Interpretable, gives probability scores |
-| Problem type | Binary Classification | Churn / No Churn |
+| Model | Logistic Regression | Interpretable, gives probability scores, explainable to business |
+| Scaling | StandardScaler | Normalizes tenure vs MonthlyCharges range difference |
+| Class weight | Balanced | Handles churn class imbalance |
+| Pipeline | sklearn Pipeline | Scaler + model saved together — no preprocessing mismatch |
 
 ---
 
-## 🏗 Architecture
+## 📸 App Screenshots
 
-```
-Customer Data CSV Upload
-        ↓
-FastAPI /predict endpoint
-        ↓
-ML Pipeline (Preprocessing → Logistic Regression)
-        ↓
-Churn Probability + Risk Level
-        ↓
-Streamlit Dashboard
-```
+### Upload & Predict
+![Upload Screen](screenshots/01_upload.png)
+
+### ✅ Predictions Complete — Executive Summary
+![Executive Summary](screenshots/02_summary.png)
+
+### Customer Risk List with Filters
+![Risk List](screenshots/03_risk_list.png)
+
+### Risk & Probability Distribution Charts
+![Charts](screenshots/04_charts.png)
 
 ---
 
-## 🚀 How to Run
+## 🚀 How to Run Locally
 
 ```bash
 git clone https://github.com/gauravnikam777-vision/customer-churn-prediction
 cd customer-churn-prediction
 pip install -r requirements.txt
-
-# Start FastAPI
-python -m uvicorn api.main:app --reload --port 8000
-
-# Start Streamlit (new terminal)
 streamlit run streamlit_app.py
 ```
+
+Upload `WA_Fn-UseC_-Telco-Customer-Churn.csv` in the app to see predictions.
 
 ---
 
@@ -83,11 +83,11 @@ streamlit run streamlit_app.py
 
 ```
 customer-churn-prediction/
-├── streamlit_app.py        # Streamlit dashboard
-├── app.py                  # Original Streamlit app
+├── streamlit_app.py        # Streamlit dashboard (deployed)
+├── app.py                  # Original app with FastAPI integration
 ├── api/main.py             # FastAPI backend
-├── model/churn_model.pkl   # Trained ML pipeline
-├── notebooks/              # EDA & training
+├── model/churn_model.pkl   # Trained sklearn Pipeline
+├── notebooks/              # EDA & model training
 ├── data/raw/               # Dataset
 ├── requirements.txt
 └── README.md
