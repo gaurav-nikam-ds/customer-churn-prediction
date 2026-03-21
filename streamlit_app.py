@@ -15,69 +15,102 @@ if "filter_choice" not in st.session_state:
     st.session_state.filter_choice = "All"
 
 
-def preprocess_telco(df):
+def get_model_features(model):
+    """Try to extract expected feature names from model/pipeline."""
+    try:
+        # sklearn Pipeline
+        if hasattr(model, 'feature_names_in_'):
+            return list(model.feature_names_in_)
+        # Check last step
+        if hasattr(model, 'steps'):
+            for _, step in reversed(model.steps):
+                if hasattr(step, 'feature_names_in_'):
+                    return list(step.feature_names_in_)
+            # Check first step (preprocessor)
+            first = model.steps[0][1]
+            if hasattr(first, 'feature_names_in_'):
+                return list(first.feature_names_in_)
+        return None
+    except:
+        return None
+
+
+def preprocess_telco(df, model=None):
     data = df.copy()
 
-    # Drop non-feature columns
-    drop_cols = ['customerID', 'Churn']
+    # Drop index + ID + target columns if present
+    drop_cols = ['Unnamed: 0', 'customerID', 'Churn']
     data = data.drop(columns=[c for c in drop_cols if c in data.columns])
 
-    # Fix TotalCharges — spaces → NaN → median
+    # Fix TotalCharges — blank strings → median
     if 'TotalCharges' in data.columns:
         data['TotalCharges'] = data['TotalCharges'].astype(str).str.strip().replace('', np.nan)
         data['TotalCharges'] = pd.to_numeric(data['TotalCharges'], errors='coerce')
         data['TotalCharges'].fillna(data['TotalCharges'].median(), inplace=True)
 
-    # Yes/No → 1/0 for all object columns with yes/no values
-    for col in data.select_dtypes(include='object').columns:
-        unique_vals = data[col].dropna().str.strip().str.lower().unique()
-        if set(unique_vals).issubset({'yes', 'no', 'no internet service', 'no phone service'}):
-            data[col] = data[col].str.strip().str.lower().map(
-                lambda x: 1 if x == 'yes' else 0
-            )
-
-    # Gender
+    # gender
     if 'gender' in data.columns:
         data['gender'] = data['gender'].str.strip().str.lower().map(
             lambda x: 1 if x == 'male' else 0
         )
 
-    # SeniorCitizen
+    # SeniorCitizen — already 0/1
     if 'SeniorCitizen' in data.columns:
         data['SeniorCitizen'] = pd.to_numeric(data['SeniorCitizen'], errors='coerce').fillna(0).astype(int)
 
+    # Standard Yes/No/No internet service/No phone service → 1/0
+    yes_no_cols = [
+        'Partner', 'Dependents', 'PhoneService', 'PaperlessBilling',
+        'MultipleLines', 'OnlineSecurity', 'OnlineBackup',
+        'DeviceProtection', 'TechSupport', 'StreamingTV', 'StreamingMovies'
+    ]
+    for col in yes_no_cols:
+        if col in data.columns:
+            data[col] = data[col].astype(str).str.strip().str.lower().map(
+                lambda x: 1 if x == 'yes' else 0
+            )
+
     # InternetService
     if 'InternetService' in data.columns:
-        data['InternetService'] = data['InternetService'].str.strip().map(
+        data['InternetService'] = data['InternetService'].astype(str).str.strip().map(
             {'DSL': 0, 'Fiber optic': 1, 'No': 2}
         ).fillna(0)
 
     # Contract
     if 'Contract' in data.columns:
-        data['Contract'] = data['Contract'].str.strip().map(
+        data['Contract'] = data['Contract'].astype(str).str.strip().map(
             {'Month-to-month': 0, 'One year': 1, 'Two year': 2}
         ).fillna(0)
 
     # PaymentMethod
     if 'PaymentMethod' in data.columns:
-        data['PaymentMethod'] = data['PaymentMethod'].str.strip().map(
+        data['PaymentMethod'] = data['PaymentMethod'].astype(str).str.strip().map(
             {'Electronic check': 0, 'Mailed check': 1,
              'Bank transfer (automatic)': 2, 'Credit card (automatic)': 3}
         ).fillna(0)
 
-    # Force ALL remaining columns to numeric
+    # Force all to float64
     for col in data.columns:
         data[col] = pd.to_numeric(data[col], errors='coerce').fillna(0)
+    data = data.astype(np.float64)
 
-    # Final dtype enforce — float64 for model compatibility
-    data = data.astype(float)
+    # If model has known feature list — reorder/filter to match exactly
+    if model is not None:
+        expected = get_model_features(model)
+        if expected:
+            # Add missing columns as 0
+            for col in expected:
+                if col not in data.columns:
+                    data[col] = 0.0
+            # Keep only expected columns in exact order
+            data = data[expected]
 
     return data
 
 
 # ---- UI ----
 st.title("📉 Customer Churn Prediction Dashboard")
-st.markdown("Upload customer data (CSV) to predict churn risk.")
+st.markdown("Upload the Telco Customer Churn CSV to predict churn risk.")
 st.divider()
 
 uploaded_file = st.file_uploader("Upload Customer CSV", type=["csv"])
@@ -99,16 +132,14 @@ if uploaded_file is not None:
             with st.spinner("Preprocessing and predicting..."):
                 try:
                     model = load_model()
-                    processed = preprocess_telco(df)
 
-                    # DEBUG INFO — will help identify column issues
-                    with st.expander("🔧 Debug Info (columns after preprocessing)"):
-                        st.write(f"Shape: {processed.shape}")
-                        st.write("Dtypes:")
-                        st.dataframe(processed.dtypes.reset_index().rename(
-                            columns={'index': 'Column', 0: 'Dtype'}))
-                        st.write("Sample (first 2 rows):")
-                        st.dataframe(processed.head(2))
+                    # Show what model expects
+                    expected = get_model_features(model)
+                    if expected:
+                        with st.expander("🔧 Model expects these features"):
+                            st.write(expected)
+
+                    processed = preprocess_telco(df, model)
 
                     probs = model.predict_proba(processed)[:, 1]
 
@@ -128,20 +159,31 @@ if uploaded_file is not None:
                 except Exception as e:
                     st.error(f"❌ Prediction failed: {e}")
 
-                    # Show debug info even on failure
+                    # Detailed debug on failure
                     try:
-                        processed = preprocess_telco(df)
-                        st.warning("📋 Columns passed to model:")
-                        st.dataframe(processed.dtypes.reset_index().rename(
-                            columns={'index': 'Column', 0: 'Dtype'}))
-                        st.write("Any non-float columns remaining:")
-                        bad = processed.select_dtypes(exclude=['float64', 'int64', 'float32', 'int32'])
-                        if bad.empty:
-                            st.write("None — all numeric ✅")
-                        else:
-                            st.dataframe(bad.head())
+                        model = load_model()
+                        processed = preprocess_telco(df, model)
+                        expected = get_model_features(model)
+
+                        st.warning("**Debug Info:**")
+                        col1, col2 = st.columns(2)
+                        with col1:
+                            st.write("**Processed columns:**")
+                            st.write(processed.columns.tolist())
+                            st.write("**Dtypes:**")
+                            st.write(processed.dtypes.to_dict())
+                        with col2:
+                            if expected:
+                                st.write("**Model expects:**")
+                                st.write(expected)
+                                missing = [c for c in expected if c not in processed.columns]
+                                extra   = [c for c in processed.columns if c not in expected]
+                                st.write("**Missing from data:**", missing)
+                                st.write("**Extra in data:**", extra)
+                            else:
+                                st.write("Model has no feature_names_in_")
                     except Exception as e2:
-                        st.write(f"Debug also failed: {e2}")
+                        st.write(f"Debug failed too: {e2}")
 
 # ---- Dashboard ----
 if st.session_state.result is not None:
@@ -188,7 +230,7 @@ if st.session_state.result is not None:
         st.bar_chart(hist)
 
     st.divider()
-    csv_data = filtered.to_csv(index=False).encode("utf-8")
-    st.download_button("⬇️ Download Results", csv_data, "churn_predictions.csv", "text/csv", width="stretch")
+    csv_bytes = filtered.to_csv(index=False).encode("utf-8")
+    st.download_button("⬇️ Download Results", csv_bytes, "churn_predictions.csv", "text/csv", width="stretch")
 
 st.caption("Built by Gaurav Nikam · MCA Student · Aspiring Data Analyst · Pune")
