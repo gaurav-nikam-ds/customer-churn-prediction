@@ -1,232 +1,155 @@
-# 📉 Customer Churn Prediction Dashboard (Machine Learning Project)
+# 📉 Customer Churn Prediction — End-to-End ML System
 
-## 📌 Project Overview
-Customer churn is a major challenge for subscription-based businesses such as telecom, SaaS, and OTT platforms.  
-This project implements a **complete end-to-end machine learning solution** that predicts customer churn risk and presents insights through an **interactive dashboard**.
+> **Business Problem:** A telecom company is losing customers silently. This project identifies *which customers are likely to leave* and *why* — before it's too late.
 
-The system combines **Machine Learning + FastAPI + Streamlit** to support business-driven retention strategies.
-
----
-
-## 🧠 Key Highlights
-- End-to-end ML pipeline (data preprocessing → prediction → explainability)
-- REST API built using **FastAPI**
-- Interactive dashboard built using **Streamlit**
-- Supports two input modes:
-  - Raw customer data (model inference)
-  - Pre-predicted churn result files (direct visualization)
-- Business-friendly risk categorization and explanations
+[![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
+[![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)](https://streamlit.io)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=flat-square&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
 
 ---
 
-## 🎯 Problem Statement
-Customer churn directly affects revenue and growth.  
-The objective of this project is to **identify high-risk customers early** so businesses can take proactive retention actions.
+## 🔍 What Did I Find?
+
+After analyzing ~7,000 telecom customers, three patterns stood out:
+
+- **Month-to-month contract customers churn at nearly 3× the rate** of annual contract customers — retention incentives should target this group first
+- **High monthly charges (>$65) combined with less than 12 months tenure** is the strongest predictor of churn — these are customers who feel they're not getting value yet
+- **Customers without tech support or online security add-ons churn significantly more** — suggesting that service stickiness, not price, drives long-term retention
+
+These insights directly translate to business action: retention campaigns should prioritize new high-paying customers on flexible contracts, not just anyone flagged as "at-risk."
 
 ---
 
-## 🧠 Churn Definition
-A customer is considered **churned** if:
-- The customer cancels the subscription, OR
-- The customer shows no activity or transactions in the last 30 days
+## 🎯 Project Overview
+
+A complete, production-style ML system that:
+1. **Predicts** which customers are likely to churn
+2. **Explains** the top reasons driving each customer's risk score
+3. **Presents** everything in an interactive business dashboard
+
+Built with a real REST API (FastAPI) + dashboard (Streamlit) architecture — not just a notebook.
 
 ---
 
 ## 🗂 Dataset
-- **Source:** Telco Customer Churn Dataset  
-- **Type:** Subscription-based customer data  
-- **Size:** ~7,000 records with 20+ features  
 
-**Key attributes include:**
-- Customer demographics  
-- Service usage details  
-- Contract and payment information  
-- Monthly and total charges  
+| Attribute | Details |
+|-----------|---------|
+| Source | Telco Customer Churn Dataset (Kaggle) |
+| Size | ~7,000 customers, 20+ features |
+| Target | Binary — Churn (Yes / No) |
+| Key features | Contract type, tenure, monthly charges, internet service, tech support |
 
----
-
-## ⚙️ Machine Learning Approach
-- **Problem Type:** Binary Classification (Churn / No Churn)
-- **Model Used:** Logistic Regression  
-
-**Why Logistic Regression?**
-- Interpretable for business stakeholders  
-- Provides churn probability scores  
-- Suitable for explainable decision-making  
+**Churn Definition:** Customer cancelled subscription OR showed no activity in the last 30 days.
 
 ---
 
-## 🔍 Dashboard Features
-- Executive summary (churn rate & high-risk customers)
-- Risk categorization: High / Medium / Low
-- Customer-level churn probability
-- Top churn-driving features (explainability)
-- Interactive filtering and search
-- Downloadable prediction results
+## 🧠 ML Approach
+
+| Step | Decision | Why |
+|------|----------|-----|
+| Model | Logistic Regression | Interpretable, gives probability scores, explainable to business stakeholders |
+| Problem type | Binary Classification | Churn / No Churn |
+| Explainability | Feature coefficients | Shows *which features* drove a prediction for each customer |
 
 ---
 
-## 🧩 System Architecture
-Streamlit Dashboard
-↓
-(If raw data)
+## 🏗 System Architecture
+
+```
+Customer Data (CSV Upload)
+        ↓
 FastAPI /predict endpoint
-↓
-ML Pipeline (Preprocessing + Model)
-↓
-Predictions + Explanations
-↓
-Interactive Dashboard
-
-(If prediction file)
-Direct Visualization in Streamlit
-
+        ↓
+ML Pipeline (Preprocessing → Logistic Regression)
+        ↓
+Churn Probability + Top Risk Reasons
+        ↓
+Streamlit Dashboard (Risk categories, filters, download)
+```
 
 ---
 
-## 🛠 Tech Stack
-- **Programming:** Python  
-- **Data Analysis:** Pandas, NumPy  
-- **Machine Learning:** scikit-learn  
-- **API:** FastAPI  
-- **Dashboard:** Streamlit  
-- **Visualization:** Matplotlib, Seaborn  
-- **Tools:** Git, GitHub  
+## 📊 Dashboard Features
+
+- **Executive Summary** — overall churn rate, count of high-risk customers
+- **Risk Tiers** — High / Medium / Low classification per customer
+- **Customer-level explanations** — top 3 features driving each prediction
+- **Interactive filtering** — filter by risk level, segment, charges
+- **Export** — download filtered results as CSV
 
 ---
 
-## 📸 Project Screenshots
+## 📸 Screenshots
 
-### 1️⃣ Dashboard – Before File Upload
+### Before Upload
 ![Before Upload](screenshots/01_upload_screen.png)
 
----
+### After Upload — Executive Summary
+![Summary](screenshots/03_summary.png)
 
-### 2️⃣ After Uploading Test File
-![After Upload](screenshots/02_preview.png)
+### Customer Risk List
+![Risk Filter](screenshots/04_risk_filter.png)
 
----
-
-### 3️⃣ Executive Summary & Risk Overview
-![Executive Summary](screenshots/03_summary.png)
-
----
-
-### 4️⃣ Customer List & Filtering
-![Customer List](screenshots/04_risk_filter.png)
+### Churn Distribution & Explanations
+![Chart](screenshots/05_chart.png)
 
 ---
 
-### 5️⃣ Churn Explanation & Distribution
-![Churn Explanation](screenshots/05_chart.png)
+## 🚀 How to Run
+
+```bash
+# 1. Clone and set up environment
+git clone https://github.com/gauravnikam777-vision/customer-churn-prediction
+cd customer-churn-prediction
+python -m venv .venv
+.venv\Scripts\Activate.ps1   # Windows
+pip install -r requirements.txt
+
+# 2. Start FastAPI backend
+python -m uvicorn api.main:app --reload --port 8000
+# Verify: http://127.0.0.1:8000/docs
+
+# 3. Start Streamlit dashboard (new terminal, same venv)
+python -m streamlit run app.py
+# Open: http://localhost:8501
+```
 
 ---
 
 ## 📂 Project Structure
+
+```
 customer-churn-prediction/
-│
-├── app.py # Streamlit dashboard
+├── app.py                  # Streamlit dashboard
 ├── api/
-│ └── main.py # FastAPI backend
+│   └── main.py             # FastAPI backend
 ├── model/
-│ └── churn_model.pkl # Trained ML pipeline
+│   └── churn_model.pkl     # Trained ML pipeline
+├── notebooks/              # EDA & model training notebook
+├── data/raw/               # Dataset
+├── screenshots/            # Dashboard images
 ├── requirements.txt
-├── screenshots/
-│ ├── 01_before_upload.png
-│ ├── 02_after_upload.png
-│ ├── 03_executive_summary.png
-│ ├── 04_customer_list.png
-│ └── 05_churn_explanation.png
 └── README.md
-
-
+```
 
 ---
 
-## 🚀 How to Run the Project
+## ⚠️ Limitations & Future Work
 
-### 1️⃣ Create and activate virtual environment
-```bash
-python -m venv .venv
+**Current limitations:**
+- Model trained on historical Telco data; may need retraining for different industries
+- No real-time data ingestion
 
-.venv\Scripts\Activate.ps1
+**Planned improvements:**
+- Try ensemble models (Random Forest, XGBoost) for accuracy comparison
+- Add A/B test simulation — what if retention discount was offered to high-risk group?
+- Cloud deployment (Render / Railway)
 
-2️⃣ Install dependencies
+---
 
-pip install -r requirements.txt
+## 👤 Author
 
-3️⃣ Start FastAPI server
-
-python -m uvicorn api.main:app --reload --port 8000
-Verify API:
-
-http://127.0.0.1:8000/docs
-
-4️⃣ Start Streamlit dashboard
-Open a new terminal, activate the same virtual environment, then run:
-
-python -m streamlit run app.py
-Open in browser:
-
-http://localhost:8501
-
-📥 Input File Options
-✅ Option 1: Raw Customer Data
-Upload the original Telco customer dataset.
-The application will:
-
-Call the FastAPI /predict endpoint
-
-Generate churn predictions
-
-Display results in the dashboard
-
-✅ Option 2: Prediction File
-Upload a file such as:
-
-
-churn_predictions.csv
-If the file already contains:
-
-risk_level
-
-churn_probability
-
-top_churn_reasons
-
-The dashboard will:
-
-Skip model inference
-
-Directly visualize the results
-
-📊 Output
-Churn probability per customer
-
-Risk classification (High / Medium / Low)
-
-Feature-based churn explanations
-
-Downloadable filtered results
-
-⚠️ Limitations
-Model trained on historical data only
-
-Requires consistent schema for raw input files
-
-No real-time data ingestion
-
-🔮 Future Enhancements
-Real-time data streaming
-
-Automated model retraining
-
-Database integration
-
-Cloud deployment with CI/CD
-
-Authentication and role-based access
-
-👤 Author
-Gaurav Nikam
-MCA Student | Aspiring Data Analyst / Data Scientist / ML Engineer
+**Gaurav Nikam** — Aspiring Data Analyst | MCA Student, Pune  
+[LinkedIn](https://www.linkedin.com/in/gaurav-nikam-44842a345) · [GitHub](https://github.com/gauravnikam777-vision) · [Portfolio](https://gaurav-nikam-777.vercel.app/)
