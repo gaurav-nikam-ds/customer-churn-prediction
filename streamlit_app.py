@@ -16,20 +16,13 @@ if "filter_choice" not in st.session_state:
 
 
 def get_model_features(model):
-    """Try to extract expected feature names from model/pipeline."""
     try:
-        # sklearn Pipeline
         if hasattr(model, 'feature_names_in_'):
             return list(model.feature_names_in_)
-        # Check last step
         if hasattr(model, 'steps'):
             for _, step in reversed(model.steps):
                 if hasattr(step, 'feature_names_in_'):
                     return list(step.feature_names_in_)
-            # Check first step (preprocessor)
-            first = model.steps[0][1]
-            if hasattr(first, 'feature_names_in_'):
-                return list(first.feature_names_in_)
         return None
     except:
         return None
@@ -38,11 +31,11 @@ def get_model_features(model):
 def preprocess_telco(df, model=None):
     data = df.copy()
 
-    # Drop index + ID + target columns if present
+    # Drop non-feature columns
     drop_cols = ['Unnamed: 0', 'customerID', 'Churn']
     data = data.drop(columns=[c for c in drop_cols if c in data.columns])
 
-    # Fix TotalCharges — blank strings → median
+    # Fix TotalCharges blank strings
     if 'TotalCharges' in data.columns:
         data['TotalCharges'] = data['TotalCharges'].astype(str).str.strip().replace('', np.nan)
         data['TotalCharges'] = pd.to_numeric(data['TotalCharges'], errors='coerce')
@@ -50,19 +43,19 @@ def preprocess_telco(df, model=None):
 
     # gender
     if 'gender' in data.columns:
-        data['gender'] = data['gender'].str.strip().str.lower().map(
+        data['gender'] = data['gender'].astype(str).str.strip().str.lower().map(
             lambda x: 1 if x == 'male' else 0
         )
 
-    # SeniorCitizen — already 0/1
+    # SeniorCitizen
     if 'SeniorCitizen' in data.columns:
-        data['SeniorCitizen'] = pd.to_numeric(data['SeniorCitizen'], errors='coerce').fillna(0).astype(int)
+        data['SeniorCitizen'] = pd.to_numeric(data['SeniorCitizen'], errors='coerce').fillna(0)
 
-    # Standard Yes/No/No internet service/No phone service → 1/0
+    # Yes/No columns
     yes_no_cols = [
-        'Partner', 'Dependents', 'PhoneService', 'PaperlessBilling',
-        'MultipleLines', 'OnlineSecurity', 'OnlineBackup',
-        'DeviceProtection', 'TechSupport', 'StreamingTV', 'StreamingMovies'
+        'Partner','Dependents','PhoneService','PaperlessBilling',
+        'MultipleLines','OnlineSecurity','OnlineBackup',
+        'DeviceProtection','TechSupport','StreamingTV','StreamingMovies'
     ]
     for col in yes_no_cols:
         if col in data.columns:
@@ -89,20 +82,17 @@ def preprocess_telco(df, model=None):
              'Bank transfer (automatic)': 2, 'Credit card (automatic)': 3}
         ).fillna(0)
 
-    # Force all to float64
+    # Force numeric
     for col in data.columns:
         data[col] = pd.to_numeric(data[col], errors='coerce').fillna(0)
-    data = data.astype(np.float64)
 
-    # If model has known feature list — reorder/filter to match exactly
+    # Reorder columns to match model
     if model is not None:
         expected = get_model_features(model)
         if expected:
-            # Add missing columns as 0
             for col in expected:
                 if col not in data.columns:
                     data[col] = 0.0
-            # Keep only expected columns in exact order
             data = data[expected]
 
     return data
@@ -132,16 +122,12 @@ if uploaded_file is not None:
             with st.spinner("Preprocessing and predicting..."):
                 try:
                     model = load_model()
-
-                    # Show what model expects
-                    expected = get_model_features(model)
-                    if expected:
-                        with st.expander("🔧 Model expects these features"):
-                            st.write(expected)
-
                     processed = preprocess_telco(df, model)
 
-                    probs = model.predict_proba(processed)[:, 1]
+                    # KEY FIX: pass clean numpy array — avoids numpy version pickle mismatch
+                    X = np.array(processed.values, dtype=np.float64)
+
+                    probs = model.predict_proba(X)[:, 1]
 
                     def risk_label(p):
                         if p >= 0.70: return "High"
@@ -158,32 +144,6 @@ if uploaded_file is not None:
 
                 except Exception as e:
                     st.error(f"❌ Prediction failed: {e}")
-
-                    # Detailed debug on failure
-                    try:
-                        model = load_model()
-                        processed = preprocess_telco(df, model)
-                        expected = get_model_features(model)
-
-                        st.warning("**Debug Info:**")
-                        col1, col2 = st.columns(2)
-                        with col1:
-                            st.write("**Processed columns:**")
-                            st.write(processed.columns.tolist())
-                            st.write("**Dtypes:**")
-                            st.write(processed.dtypes.to_dict())
-                        with col2:
-                            if expected:
-                                st.write("**Model expects:**")
-                                st.write(expected)
-                                missing = [c for c in expected if c not in processed.columns]
-                                extra   = [c for c in processed.columns if c not in expected]
-                                st.write("**Missing from data:**", missing)
-                                st.write("**Extra in data:**", extra)
-                            else:
-                                st.write("Model has no feature_names_in_")
-                    except Exception as e2:
-                        st.write(f"Debug failed too: {e2}")
 
 # ---- Dashboard ----
 if st.session_state.result is not None:
