@@ -14,6 +14,79 @@ if "result" not in st.session_state:
 if "filter_choice" not in st.session_state:
     st.session_state.filter_choice = "All"
 
+# -------------------------------------------------------
+# Preprocessing for raw Telco CSV
+# Handles: spaces in TotalCharges, Yes/No encoding,
+#          categorical columns, missing values
+# -------------------------------------------------------
+def preprocess_telco(df):
+    data = df.copy()
+
+    # Drop customerID if present (not a feature)
+    if 'customerID' in data.columns:
+        data = data.drop(columns=['customerID'])
+
+    # Drop target if present
+    if 'Churn' in data.columns:
+        data = data.drop(columns=['Churn'])
+
+    # Fix TotalCharges — has ' ' (space) instead of NaN
+    if 'TotalCharges' in data.columns:
+        data['TotalCharges'] = data['TotalCharges'].astype(str).str.strip()
+        data['TotalCharges'] = pd.to_numeric(data['TotalCharges'], errors='coerce')
+        data['TotalCharges'] = data['TotalCharges'].fillna(data['TotalCharges'].median())
+
+    # Binary Yes/No columns → 1/0
+    binary_cols = [
+        'Partner', 'Dependents', 'PhoneService', 'PaperlessBilling',
+        'MultipleLines', 'OnlineSecurity', 'OnlineBackup',
+        'DeviceProtection', 'TechSupport', 'StreamingTV', 'StreamingMovies'
+    ]
+    for col in binary_cols:
+        if col in data.columns:
+            data[col] = data[col].map(lambda x: 1 if str(x).strip().lower() == 'yes' else 0)
+
+    # Gender
+    if 'gender' in data.columns:
+        data['gender'] = data['gender'].map(lambda x: 1 if str(x).strip().lower() == 'male' else 0)
+
+    # SeniorCitizen — already 0/1 in Telco
+    if 'SeniorCitizen' in data.columns:
+        data['SeniorCitizen'] = pd.to_numeric(data['SeniorCitizen'], errors='coerce').fillna(0).astype(int)
+
+    # InternetService — label encode
+    if 'InternetService' in data.columns:
+        internet_map = {'DSL': 0, 'Fiber optic': 1, 'No': 2}
+        data['InternetService'] = data['InternetService'].map(internet_map).fillna(0)
+
+    # Contract — label encode
+    if 'Contract' in data.columns:
+        contract_map = {'Month-to-month': 0, 'One year': 1, 'Two year': 2}
+        data['Contract'] = data['Contract'].map(contract_map).fillna(0)
+
+    # PaymentMethod — label encode
+    if 'PaymentMethod' in data.columns:
+        pm_map = {
+            'Electronic check': 0,
+            'Mailed check': 1,
+            'Bank transfer (automatic)': 2,
+            'Credit card (automatic)': 3
+        }
+        data['PaymentMethod'] = data['PaymentMethod'].map(pm_map).fillna(0)
+
+    # Fill any remaining NaN
+    data = data.fillna(0)
+
+    # Ensure all numeric
+    for col in data.columns:
+        data[col] = pd.to_numeric(data[col], errors='coerce').fillna(0)
+
+    return data
+
+
+# -------------------------------------------------------
+# App UI
+# -------------------------------------------------------
 st.title("📉 Customer Churn Prediction Dashboard")
 st.markdown("Upload customer data (CSV) to predict churn risk and identify who to retain.")
 st.divider()
@@ -27,14 +100,23 @@ if uploaded_file is not None:
 
     if st.button("🔍 Run Churn Prediction", type="primary", width="stretch"):
         required_cols = {"risk_level", "churn_probability", "top_churn_reasons"}
+
+        # Case 1: Already has predictions
         if required_cols.issubset(df.columns):
             st.success("✅ Pre-computed predictions detected — loading directly.")
             st.session_state.result = df
+
+        # Case 2: Raw data — preprocess then predict
         else:
-            with st.spinner("Running model inference..."):
+            with st.spinner("Preprocessing and predicting..."):
                 try:
                     model = load_model()
-                    probs = model.predict_proba(df)[:, 1]
+
+                    # Preprocess
+                    processed = preprocess_telco(df)
+
+                    # Predict
+                    probs = model.predict_proba(processed)[:, 1]
 
                     def risk_label(p):
                         if p >= 0.70: return "High"
@@ -45,12 +127,18 @@ if uploaded_file is not None:
                     result_df["churn_probability"] = probs.round(3)
                     result_df["predicted_churn"] = (probs >= 0.5).astype(int)
                     result_df["risk_level"] = [risk_label(p) for p in probs]
+
                     st.session_state.result = result_df
                     st.success("✅ Predictions complete!")
+
                 except Exception as e:
                     st.error(f"❌ Prediction failed: {e}")
-                    st.info("Make sure uploaded CSV columns match the model's training format.")
+                    st.code(str(e))
+                    st.info("Check that your CSV is the standard Telco Customer Churn dataset.")
 
+# -------------------------------------------------------
+# Dashboard
+# -------------------------------------------------------
 if st.session_state.result is not None:
     result = st.session_state.result
     st.divider()
