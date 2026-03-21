@@ -14,108 +14,102 @@ if "result" not in st.session_state:
 if "filter_choice" not in st.session_state:
     st.session_state.filter_choice = "All"
 
-# -------------------------------------------------------
-# Preprocessing for raw Telco CSV
-# Handles: spaces in TotalCharges, Yes/No encoding,
-#          categorical columns, missing values
-# -------------------------------------------------------
+
 def preprocess_telco(df):
     data = df.copy()
 
-    # Drop customerID if present (not a feature)
-    if 'customerID' in data.columns:
-        data = data.drop(columns=['customerID'])
+    # Drop non-feature columns
+    drop_cols = ['customerID', 'Churn']
+    data = data.drop(columns=[c for c in drop_cols if c in data.columns])
 
-    # Drop target if present
-    if 'Churn' in data.columns:
-        data = data.drop(columns=['Churn'])
-
-    # Fix TotalCharges — has ' ' (space) instead of NaN
+    # Fix TotalCharges — spaces → NaN → median
     if 'TotalCharges' in data.columns:
-        data['TotalCharges'] = data['TotalCharges'].astype(str).str.strip()
+        data['TotalCharges'] = data['TotalCharges'].astype(str).str.strip().replace('', np.nan)
         data['TotalCharges'] = pd.to_numeric(data['TotalCharges'], errors='coerce')
-        data['TotalCharges'] = data['TotalCharges'].fillna(data['TotalCharges'].median())
+        data['TotalCharges'].fillna(data['TotalCharges'].median(), inplace=True)
 
-    # Binary Yes/No columns → 1/0
-    binary_cols = [
-        'Partner', 'Dependents', 'PhoneService', 'PaperlessBilling',
-        'MultipleLines', 'OnlineSecurity', 'OnlineBackup',
-        'DeviceProtection', 'TechSupport', 'StreamingTV', 'StreamingMovies'
-    ]
-    for col in binary_cols:
-        if col in data.columns:
-            data[col] = data[col].map(lambda x: 1 if str(x).strip().lower() == 'yes' else 0)
+    # Yes/No → 1/0 for all object columns with yes/no values
+    for col in data.select_dtypes(include='object').columns:
+        unique_vals = data[col].dropna().str.strip().str.lower().unique()
+        if set(unique_vals).issubset({'yes', 'no', 'no internet service', 'no phone service'}):
+            data[col] = data[col].str.strip().str.lower().map(
+                lambda x: 1 if x == 'yes' else 0
+            )
 
     # Gender
     if 'gender' in data.columns:
-        data['gender'] = data['gender'].map(lambda x: 1 if str(x).strip().lower() == 'male' else 0)
+        data['gender'] = data['gender'].str.strip().str.lower().map(
+            lambda x: 1 if x == 'male' else 0
+        )
 
-    # SeniorCitizen — already 0/1 in Telco
+    # SeniorCitizen
     if 'SeniorCitizen' in data.columns:
         data['SeniorCitizen'] = pd.to_numeric(data['SeniorCitizen'], errors='coerce').fillna(0).astype(int)
 
-    # InternetService — label encode
+    # InternetService
     if 'InternetService' in data.columns:
-        internet_map = {'DSL': 0, 'Fiber optic': 1, 'No': 2}
-        data['InternetService'] = data['InternetService'].map(internet_map).fillna(0)
+        data['InternetService'] = data['InternetService'].str.strip().map(
+            {'DSL': 0, 'Fiber optic': 1, 'No': 2}
+        ).fillna(0)
 
-    # Contract — label encode
+    # Contract
     if 'Contract' in data.columns:
-        contract_map = {'Month-to-month': 0, 'One year': 1, 'Two year': 2}
-        data['Contract'] = data['Contract'].map(contract_map).fillna(0)
+        data['Contract'] = data['Contract'].str.strip().map(
+            {'Month-to-month': 0, 'One year': 1, 'Two year': 2}
+        ).fillna(0)
 
-    # PaymentMethod — label encode
+    # PaymentMethod
     if 'PaymentMethod' in data.columns:
-        pm_map = {
-            'Electronic check': 0,
-            'Mailed check': 1,
-            'Bank transfer (automatic)': 2,
-            'Credit card (automatic)': 3
-        }
-        data['PaymentMethod'] = data['PaymentMethod'].map(pm_map).fillna(0)
+        data['PaymentMethod'] = data['PaymentMethod'].str.strip().map(
+            {'Electronic check': 0, 'Mailed check': 1,
+             'Bank transfer (automatic)': 2, 'Credit card (automatic)': 3}
+        ).fillna(0)
 
-    # Fill any remaining NaN
-    data = data.fillna(0)
-
-    # Ensure all numeric
+    # Force ALL remaining columns to numeric
     for col in data.columns:
         data[col] = pd.to_numeric(data[col], errors='coerce').fillna(0)
+
+    # Final dtype enforce — float64 for model compatibility
+    data = data.astype(float)
 
     return data
 
 
-# -------------------------------------------------------
-# App UI
-# -------------------------------------------------------
+# ---- UI ----
 st.title("📉 Customer Churn Prediction Dashboard")
-st.markdown("Upload customer data (CSV) to predict churn risk and identify who to retain.")
+st.markdown("Upload customer data (CSV) to predict churn risk.")
 st.divider()
 
 uploaded_file = st.file_uploader("Upload Customer CSV", type=["csv"])
 
 if uploaded_file is not None:
     df = pd.read_csv(uploaded_file)
+
     with st.expander("📄 Preview Uploaded Data"):
-        st.dataframe(df.head(10), width="stretch")
+        st.dataframe(df.head(5), width="stretch")
 
     if st.button("🔍 Run Churn Prediction", type="primary", width="stretch"):
         required_cols = {"risk_level", "churn_probability", "top_churn_reasons"}
 
-        # Case 1: Already has predictions
         if required_cols.issubset(df.columns):
-            st.success("✅ Pre-computed predictions detected — loading directly.")
+            st.success("✅ Pre-computed predictions detected.")
             st.session_state.result = df
 
-        # Case 2: Raw data — preprocess then predict
         else:
             with st.spinner("Preprocessing and predicting..."):
                 try:
                     model = load_model()
-
-                    # Preprocess
                     processed = preprocess_telco(df)
 
-                    # Predict
+                    # DEBUG INFO — will help identify column issues
+                    with st.expander("🔧 Debug Info (columns after preprocessing)"):
+                        st.write(f"Shape: {processed.shape}")
+                        st.write("Dtypes:")
+                        st.dataframe(processed.dtypes.reset_index().rename(
+                            columns={'index': 'Column', 0: 'Dtype'}))
+                        st.write("Sample (first 2 rows):")
+                        st.dataframe(processed.head(2))
+
                     probs = model.predict_proba(processed)[:, 1]
 
                     def risk_label(p):
@@ -125,20 +119,31 @@ if uploaded_file is not None:
 
                     result_df = df.copy()
                     result_df["churn_probability"] = probs.round(3)
-                    result_df["predicted_churn"] = (probs >= 0.5).astype(int)
-                    result_df["risk_level"] = [risk_label(p) for p in probs]
+                    result_df["predicted_churn"]   = (probs >= 0.5).astype(int)
+                    result_df["risk_level"]        = [risk_label(p) for p in probs]
 
                     st.session_state.result = result_df
                     st.success("✅ Predictions complete!")
 
                 except Exception as e:
                     st.error(f"❌ Prediction failed: {e}")
-                    st.code(str(e))
-                    st.info("Check that your CSV is the standard Telco Customer Churn dataset.")
 
-# -------------------------------------------------------
-# Dashboard
-# -------------------------------------------------------
+                    # Show debug info even on failure
+                    try:
+                        processed = preprocess_telco(df)
+                        st.warning("📋 Columns passed to model:")
+                        st.dataframe(processed.dtypes.reset_index().rename(
+                            columns={'index': 'Column', 0: 'Dtype'}))
+                        st.write("Any non-float columns remaining:")
+                        bad = processed.select_dtypes(exclude=['float64', 'int64', 'float32', 'int32'])
+                        if bad.empty:
+                            st.write("None — all numeric ✅")
+                        else:
+                            st.dataframe(bad.head())
+                    except Exception as e2:
+                        st.write(f"Debug also failed: {e2}")
+
+# ---- Dashboard ----
 if st.session_state.result is not None:
     result = st.session_state.result
     st.divider()
@@ -148,11 +153,11 @@ if st.session_state.result is not None:
     low_cnt  = (result["risk_level"] == "Low").sum()
 
     st.subheader("📌 Executive Summary")
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Total Customers", f"{len(result):,}")
-    col2.metric("🔴 High Risk",    f"{high_cnt:,}")
-    col3.metric("🟡 Medium Risk",  f"{med_cnt:,}")
-    col4.metric("🟢 Low Risk",     f"{low_cnt:,}")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Total Customers", f"{len(result):,}")
+    c2.metric("🔴 High Risk",    f"{high_cnt:,}")
+    c3.metric("🟡 Medium Risk",  f"{med_cnt:,}")
+    c4.metric("🟢 Low Risk",     f"{low_cnt:,}")
 
     st.divider()
     st.subheader("📋 Customer Risk List")
@@ -166,18 +171,15 @@ if st.session_state.result is not None:
     filtered = result if st.session_state.filter_choice == "All" \
                else result[result["risk_level"] == st.session_state.filter_choice]
 
-    st.dataframe(
-        filtered.sort_values("churn_probability", ascending=False),
-        width="stretch"
-    )
+    st.dataframe(filtered.sort_values("churn_probability", ascending=False), width="stretch")
 
     st.divider()
-    col_a, col_b = st.columns(2)
-    with col_a:
+    ca, cb = st.columns(2)
+    with ca:
         st.subheader("📊 Risk Distribution")
         st.bar_chart(result["risk_level"].value_counts().reindex(["High", "Medium", "Low"]))
-    with col_b:
-        st.subheader("📈 Churn Probability Distribution")
+    with cb:
+        st.subheader("📈 Probability Distribution")
         hist = pd.cut(
             result["churn_probability"],
             bins=[0, 0.2, 0.4, 0.6, 0.8, 1.0],
@@ -186,13 +188,7 @@ if st.session_state.result is not None:
         st.bar_chart(hist)
 
     st.divider()
-    csv = filtered.to_csv(index=False).encode("utf-8")
-    st.download_button(
-        "⬇️ Download Filtered Results",
-        csv,
-        "churn_predictions.csv",
-        "text/csv",
-        width="stretch"
-    )
+    csv_data = filtered.to_csv(index=False).encode("utf-8")
+    st.download_button("⬇️ Download Results", csv_data, "churn_predictions.csv", "text/csv", width="stretch")
 
 st.caption("Built by Gaurav Nikam · MCA Student · Aspiring Data Analyst · Pune")
