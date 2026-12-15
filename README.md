@@ -50,6 +50,19 @@ A complete, production-style ML system that:
 
 ---
 
+## 📏 Model Performance
+
+Evaluated on a held-out 20% test set (1,409 customers, stratified split).
+
+| Metric | Value |
+|---|---|
+| Accuracy | 0.81 |
+| ROC-AUC | 0.84 |
+| Churn precision | 0.66 |
+| Churn recall | 0.56 |
+
+**What this means:** the model catches a little over half of the customers who actually leave, and about two in three of its churn flags are correct. Next step: tune the decision threshold to raise recall, since missing a leaving customer costs more than a wasted retention offer.
+
 ## 📸 App Screenshots
 
 ### Upload & Predict
@@ -94,6 +107,18 @@ customer-churn-prediction/
 ```
 
 ---
+
+## 🙋 My Contribution
+
+Individual project. What I did:
+
+- Cleaned the Telco churn data and trained a Scikit-learn Logistic Regression pipeline in a documented notebook
+- Built the FastAPI prediction endpoint (`api/main.py`) and the Streamlit app (`streamlit_app.py`) with risk lists and charts
+- Deployed the app live on Streamlit Cloud
+
+## 🧰 Skills Demonstrated
+
+Python | Scikit-learn | Logistic Regression | Pandas | FastAPI | Streamlit | Model evaluation | Model deployment
 
 ## 👤 Author
 
