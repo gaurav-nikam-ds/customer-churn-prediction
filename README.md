@@ -11,6 +11,15 @@
 
 ---
 
+## ⚡ At a Glance
+
+| | |
+|:--|:--|
+| **🙋 My role** | Solo build: data cleaning, model, FastAPI endpoint, Streamlit dashboard and deployment |
+| **📈 Result** | **1,769 of 7,043 customers (25.1%)** flagged high risk · **81% accuracy · 0.84 ROC-AUC** · month-to-month customers churn ~3× faster |
+| **🛠️ Stack** | Python · Pandas · Scikit-learn · FastAPI · Streamlit |
+| **🔗 Live / Source** | [Live app](https://customer-churn-prediction-7dmchid9v9vkkyigyn3ivc.streamlit.app/) · notebooks and API in this repo |
+
 ## 🔍 Key Findings
 
 - **1,769 out of 7,043 customers (25.1%) are High Risk** — immediate retention action needed
