@@ -11,27 +11,39 @@
 
 ---
 
+## Decision brief
+
+| Business question | Evidence / proposed action |
+|---|---|
+| Who needs review? | 1,769 of 7,043 records were flagged high-risk by the model; rank accounts by probability and investigate the highest-priority groups. |
+| Can we trust the model? | Held-out test accuracy 81%, ROC-AUC 0.84, churn precision 0.66 and recall 0.56. |
+| What should a retention team test? | A controlled outreach pilot for high-risk segments, with churn rate, contact cost and incremental retention as success measures. |
+| What is not established? | The associations do not establish causes or quantify real retention savings; the model requires threshold validation and monitoring before operational use. |
+
+**Review path:** executive screenshot below → risk list → model evaluation → notebooks and API.
+
+
 ## ⚡ At a Glance
 
 | | |
 |:--|:--|
 | **🙋 My role** | Solo build: data cleaning, model, FastAPI endpoint, Streamlit dashboard and deployment |
-| **📈 Result** | **1,769 of 7,043 customers (25.1%)** flagged high risk · **81% accuracy · 0.84 ROC-AUC** · month-to-month customers churn ~3× faster |
+| **📈 Result** | **1,769 of 7,043 customers (25.1%)** flagged high risk · **81% accuracy · 0.84 ROC-AUC** · month-to-month customers have nearly 3× observed churn rate |
 | **🛠️ Stack** | Python · Pandas · Scikit-learn · FastAPI · Streamlit |
 | **🔗 Live / Source** | [Live app](https://customer-churn-prediction-7dmchid9v9vkkyigyn3ivc.streamlit.app/) · notebooks and API in this repo |
 
 ## 🔍 Key Findings
 
-- **1,769 out of 7,043 customers (25.1%) are High Risk** — immediate retention action needed
+- **1,769 out of 7,043 customers (25.1%) are High Risk** — candidates for retention review
 - **Month-to-month contract customers churn at nearly 3× the rate** of annual contract customers — retention campaigns should target this group first
-- **High monthly charges + less than 12 months tenure** is the strongest churn predictor — new high-paying customers feel they're not getting value yet
-- **Fiber optic internet customers dominate the High Risk segment** — service quality or pricing issue specific to this plan
+- **High monthly charges + less than 12 months tenure** is the strongest churn predictor — an association to investigate, not evidence of customer motives
+- **Fiber optic internet customers dominate the High Risk segment** — a hypothesis to investigate; cause is not established
 
 ---
 
 ## 🎯 Project Overview
 
-A complete, production-style ML system that:
+A demonstration ML system that:
 1. **Predicts** which customers are likely to churn
 2. **Segments** them into High / Medium / Low risk tiers
 3. **Presents** everything in an interactive business dashboard with filters and download
@@ -91,7 +103,7 @@ Evaluated on a held-out 20% test set (1,409 customers, stratified split).
 ## 🚀 How to Run Locally
 
 ```bash
-git clone https://github.com/gauravnikam777-vision/customer-churn-prediction
+git clone https://github.com/gaurav-nikam-ds/customer-churn-prediction
 cd customer-churn-prediction
 pip install -r requirements.txt
 streamlit run streamlit_app.py
@@ -131,5 +143,5 @@ Python | Scikit-learn | Logistic Regression | Pandas | FastAPI | Streamlit | Mod
 
 ## 👤 Author
 
-**Gaurav Nikam** — Aspiring Data Analyst | MCA Student, Pune
-[LinkedIn](https://www.linkedin.com/in/gaurav-nikam-44842a345) · [GitHub](https://github.com/gauravnikam777-vision) · [Portfolio](https://gaurav-nikam-777.vercel.app)
+**Gaurav Nikam** — Data Analyst | MCA Graduate (2026)
+[LinkedIn](https://www.linkedin.com/in/gaurav-nikam-ds) · [GitHub](https://github.com/gaurav-nikam-ds) · [Portfolio](https://gauravnikam.vercel.app)
